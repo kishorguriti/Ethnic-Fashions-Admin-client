@@ -24,6 +24,7 @@ const pageTitleMap: Record<string, string> = {
   settings: "Settings",
   notifications: "Notifications",
   "content-management": "Content Management",
+  "audit-logs": "Audit Logs",
 };
 
 const getPageTitle = (pathname: string): string => {

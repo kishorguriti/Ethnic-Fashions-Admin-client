@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { List, Avatar, message } from "antd";
+import { List, Avatar, Button, message } from "antd";
+import { useNavigate } from "react-router-dom";
+import { useAppSelector } from "../../hooks";
 import { getRecentActivity, type ActivityLogEntry } from "../../services/adminApi";
 
 const getRelativeTime = (dateString: string): string => {
@@ -15,11 +17,14 @@ const getRelativeTime = (dateString: string): string => {
 
 const RecentAdminActivity: React.FC = () => {
   const [activities, setActivities] = useState<ActivityLogEntry[]>([]);
+  const navigate = useNavigate();
+  const role = useAppSelector((state) => state.auth.user?.role);
+  const canSeeAuditLogs = role === "super_admin" || role === "admin";
 
   useEffect(() => {
     const fetchActivity = async () => {
       try {
-        const res = await getRecentActivity(10);
+        const res = await getRecentActivity(5);
         setActivities(res.data.data);
       } catch {
         message.error("Failed to load recent admin activity.");
@@ -71,6 +76,13 @@ const RecentAdminActivity: React.FC = () => {
                 </List.Item>
               )}
             />
+            {canSeeAuditLogs && activities.length > 0 && (
+              <div className="text-center pt-2">
+                <Button type="link" onClick={() => navigate("/audit-logs")}>
+                  See more
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>
