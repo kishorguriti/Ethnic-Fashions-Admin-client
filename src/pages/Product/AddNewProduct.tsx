@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAppSelector } from "../../hooks";
 import {
   Form,
+  Collapse,
   Input,
   InputNumber,
   Select,
@@ -32,6 +33,7 @@ import {
   approveProduct,
   rejectProduct,
   deleteVariant,
+  addVariant,
   type ProductWithVariants,
   type ProductVariant,
 } from "../../services/productApi";
@@ -40,6 +42,11 @@ import {
   type FilterableAttribute,
 } from "../../services/categoryApi";
 import AddVariantModal from "./AddVariantModal";
+import ColorInput from "./ColorInput";
+import VariantFields, { DEFAULT_VARIANT_COLOR } from "./VariantFields";
+import VariantMediaUploader from "./VariantMediaUploader";
+import ProductPreview from "./ProductPreview";
+import type { Asset } from "../../services/assetApi";
 
 interface CategoryOption {
   value: string;
@@ -56,7 +63,42 @@ interface ProductFormValues {
   attributes?: Record<string, string | string[]>;
   returnPeriodDays?: number;
   maxQtyPerOrder?: number;
+  firstVariant?: {
+    color: string;
+    size?: string;
+    mrp: number;
+    sellingPrice: number;
+    stock?: number;
+  };
 }
+
+const DEFAULT_MAX_QTY = 5;
+const DEFAULT_COLOR = "Red";
+
+// Small thumbnail for an image or video asset. Videos show their first frame
+// with a play badge so they're distinguishable from images.
+const MediaThumb: React.FC<{
+  media: { url: string; resourceType?: string };
+  alt: string;
+  style: React.CSSProperties;
+  onClick?: () => void;
+}> = ({ media, alt, style, onClick }) =>
+  media.resourceType === "video" ? (
+    <span onClick={onClick} style={{ position: "relative", display: "inline-block", cursor: onClick ? "pointer" : undefined }}>
+      <video src={media.url} muted preload="metadata" style={{ ...style, background: "#000", display: "block" }} />
+      <span
+        aria-label="video"
+        style={{
+          position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
+          color: "#fff", fontSize: 14, textShadow: "0 0 3px rgba(0,0,0,.8)", pointerEvents: "none",
+        }}
+      >
+        ▶
+      </span>
+    </span>
+  ) : (
+    <img src={media.url} alt={alt} onClick={onClick} style={style} />
+  );
 
 // Mirrors the customer-facing product gallery: a large main image with a
 // clickable thumbnail strip, so admins can review images exactly as
@@ -66,25 +108,36 @@ const VariantImageGallery: React.FC<{ variant: ProductVariant }> = ({ variant })
   const media = variant.media || [];
 
   if (media.length === 0) {
-    return <p className="text-muted small mb-0">No images uploaded for this variant.</p>;
+    return <p className="text-muted small mb-0">No images or videos uploaded for this variant.</p>;
   }
+  const active = media[Math.min(activeIndex, media.length - 1)];
 
   return (
     <div className="d-flex flex-column gap-2" style={{ maxWidth: 260 }}>
-      <Image
-        src={media[Math.min(activeIndex, media.length - 1)]?.url}
-        alt={`${variant.color} ${variant.size || ""}`}
-        width={240}
-        height={240}
-        style={{ objectFit: "cover", borderRadius: 8 }}
-        preview={{ mask: "Zoom" }}
-      />
+      {active?.resourceType === "video" ? (
+        <video
+          key={active._id}
+          src={active.url}
+          controls
+          preload="metadata"
+          style={{ width: 240, height: 240, objectFit: "contain", borderRadius: 8, background: "#000" }}
+        />
+      ) : (
+        <Image
+          src={active?.url}
+          alt={`${variant.color} ${variant.size || ""}`}
+          width={240}
+          height={240}
+          style={{ objectFit: "cover", borderRadius: 8 }}
+          preview={{ mask: "Zoom" }}
+        />
+      )}
       {media.length > 1 && (
         <div className="d-flex gap-2 flex-wrap">
           {media.map((m, i) => (
-            <img
+            <MediaThumb
               key={m._id}
-              src={m.url}
+              media={m}
               alt={`${variant.color} view ${i + 1}`}
               onClick={() => setActiveIndex(i)}
               style={{
@@ -122,6 +175,8 @@ const AddNewProduct: React.FC = () => {
   const canApprove = role === "super_admin" || role === "admin";
 
   const [tab, setTab] = useState("1");
+  const [firstVariantMedia, setFirstVariantMedia] = useState<Asset[]>([]);
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -179,7 +234,7 @@ const AddNewProduct: React.FC = () => {
           tags: p.tags || [],
           attributes,
           returnPeriodDays: p.returnPeriodDays ?? 14,
-          maxQtyPerOrder: p.maxQtyPerOrder ?? 0,
+          maxQtyPerOrder: p.maxQtyPerOrder || DEFAULT_MAX_QTY,
         });
       } catch (err: any) {
         message.error(err?.response?.data?.message || "Failed to load product");
@@ -194,7 +249,56 @@ const AddNewProduct: React.FC = () => {
 
   const selectedCategory = categoryOptions.find((c) => c.value === selectedCategoryId);
 
-  const handleFinish = async (values: ProductFormValues) => {
+  // Live form values from both tabs (preserve: true includes unmounted fields) for the preview
+  const watched = Form.useWatch([], { form, preserve: true }) as ProductFormValues | undefined;
+  const previewVariant = isEdit ? variants[0] : undefined;
+  const previewData = {
+    name: watched?.name,
+    brand: watched?.brand,
+    description: watched?.description,
+    tags: watched?.tags,
+    attributes: watched?.attributes,
+    variant: isEdit ? previewVariant : watched?.firstVariant,
+    media: isEdit ? previewVariant?.media || [] : firstVariantMedia,
+  };
+
+  // New products: pre-fill colour attributes with the default colour.
+  useEffect(() => {
+    if (isEdit || !selectedCategory) return;
+    selectedCategory.filterableAttributes
+      .filter((attr) => attr.type === "color")
+      .forEach((attr) => {
+        if (!form.getFieldValue(["attributes", attr.key])) {
+          form.setFieldValue(["attributes", attr.key], DEFAULT_COLOR);
+        }
+      });
+  }, [isEdit, selectedCategory, form]);
+
+  // Right after creating a product, open "Add Variant" so images/videos can be uploaded.
+  const location = useLocation();
+  useEffect(() => {
+    if (!isEdit || !product || !(location.state as { openAddVariant?: boolean } | null)?.openAddVariant) return;
+    setEditingVariant(null);
+    setVariantModalOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [isEdit, product, location.state, location.pathname, navigate]);
+
+  const handleFinish = async (submitted: ProductFormValues) => {
+    // Only the open tab's fields are mounted, so onFinish misses the other
+    // tab's values (e.g. name/category when submitting from Attributes).
+    // getFieldsValue(true) returns every stored value, mounted or not.
+    const values = { ...form.getFieldsValue(true), ...submitted } as ProductFormValues;
+    const missing = [
+      !values.name?.trim() && "name",
+      !isEdit && !values.category && "category",
+    ].filter(Boolean) as string[];
+    if (missing.length) {
+      setTab("1");
+      message.error("Please fill in the product name and category on Basic Information");
+      // Wait for the tab to mount, then show the field errors
+      setTimeout(() => form.validateFields(missing).catch(() => {}), 0);
+      return;
+    }
     setSubmitting(true);
     try {
       if (isEdit && product) {
@@ -205,7 +309,7 @@ const AddNewProduct: React.FC = () => {
           tags: values.tags,
           attributes: values.attributes || {},
           returnPeriodDays: values.returnPeriodDays ?? 14,
-          maxQtyPerOrder: values.maxQtyPerOrder ?? 0,
+          maxQtyPerOrder: values.maxQtyPerOrder || DEFAULT_MAX_QTY,
         };
         const res = await updateProduct(product._id, payload);
         message.success(res.data.message);
@@ -219,11 +323,32 @@ const AddNewProduct: React.FC = () => {
           tags: values.tags,
           attributes: values.attributes || {},
           returnPeriodDays: values.returnPeriodDays ?? 14,
-          maxQtyPerOrder: values.maxQtyPerOrder ?? 0,
+          maxQtyPerOrder: values.maxQtyPerOrder || DEFAULT_MAX_QTY,
         };
         const res = await createProduct(payload);
-        message.success(res.data.message);
-        navigate(`/products/edit/${res.data.data.product.slug}`);
+        const created = res.data.data.product;
+        const fv = values.firstVariant;
+        try {
+          if (!fv) throw new Error("missing first variant");
+          await addVariant(created._id, {
+            color: fv.color,
+            size: fv.size || undefined,
+            mrp: fv.mrp,
+            sellingPrice: fv.sellingPrice,
+            stock: fv.stock,
+            media: firstVariantMedia.map((m) => m._id),
+          });
+          message.success(res.data.message);
+          navigate(`/products/edit/${created.slug}`);
+        } catch (variantErr: any) {
+          // The product exists; let the admin finish the variant on the edit page.
+          message.warning(
+            `Product created, but the first variant could not be saved: ${
+              variantErr?.response?.data?.message || "please add it again"
+            }`,
+          );
+          navigate(`/products/edit/${created.slug}`, { state: { openAddVariant: true } });
+        }
       }
     } catch (err: any) {
       message.error(err?.response?.data?.message || "An error occurred. Please try again.");
@@ -359,18 +484,27 @@ const AddNewProduct: React.FC = () => {
       width: 130,
       render: (media: ProductVariant["media"]) => (
         <div className="d-flex gap-1">
-          {(media || []).slice(0, 3).map((m) => (
-            <Image
-              key={m._id}
-              src={m.url}
-              alt="variant"
-              className="variant-media-thumb"
-              width={40}
-              height={40}
-              style={{ objectFit: "cover" }}
-              preview={{ mask: "Zoom" }}
-            />
-          ))}
+          {(media || []).slice(0, 3).map((m) =>
+            m.resourceType === "video" ? (
+              <MediaThumb
+                key={m._id}
+                media={m}
+                alt="variant video"
+                style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 4 }}
+              />
+            ) : (
+              <Image
+                key={m._id}
+                src={m.url}
+                alt="variant"
+                className="variant-media-thumb"
+                width={40}
+                height={40}
+                style={{ objectFit: "cover" }}
+                preview={{ mask: "Zoom" }}
+              />
+            ),
+          )}
         </div>
       ),
     },
@@ -410,10 +544,30 @@ const AddNewProduct: React.FC = () => {
         >
           <ArrowLeftOutlined /> Back
         </button>
-        <h1 className="main-title mb-1">{isEdit ? "Edit Product" : "Add New Product"}</h1>
-        <p className="subtitle-text text-muted mb-0">
-          {isEdit ? "Update product details and manage variants" : "Create a new product"}
-        </p>
+        <div className="d-flex align-items-end justify-content-between flex-wrap gap-3">
+          <div>
+            <h1 className="main-title mb-1">{isEdit ? "Edit Product" : "Add New Product"}</h1>
+            <p className="subtitle-text text-muted mb-0">
+              {isEdit ? "Update product details and manage variants" : "Create a new product"}
+            </p>
+          </div>
+          <div className="d-flex gap-2">
+            <Button size="large" className="brand-cancel-btn" onClick={() => navigate("/products")}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              size="large"
+              className="brand-submit-btn px-4"
+              loading={submitting}
+              disabled={mediaBusy}
+              // Header sits outside <Form>, so submit programmatically
+              onClick={() => form.submit()}
+            >
+              {isEdit ? "Save Changes" : "Create Product"}
+            </Button>
+          </div>
+        </div>
       </div>
 
       {isEdit && product?.pendingChanges && (
@@ -446,7 +600,7 @@ const AddNewProduct: React.FC = () => {
         onFinish={handleFinish}
         requiredMark={false}
         disabled={loading}
-        initialValues={{ returnPeriodDays: 14, maxQtyPerOrder: 0 }}
+        initialValues={{ returnPeriodDays: 14, maxQtyPerOrder: DEFAULT_MAX_QTY, firstVariant: { color: DEFAULT_VARIANT_COLOR } }}
       >
         <div className="row g-4">
           <div className="col-12 col-lg-8">
@@ -572,12 +726,12 @@ const AddNewProduct: React.FC = () => {
                       <Form.Item
                         label="Max quantity per order"
                         name="maxQtyPerOrder"
-                        extra="Stops one buyer clearing the shelf. 0 uses the store-wide default."
+                        extra={`Stops one buyer clearing the shelf. Default is ${DEFAULT_MAX_QTY}.`}
                       >
                         <InputNumber
-                          min={0}
+                          min={1}
                           max={1000}
-                          placeholder="0"
+                          placeholder={String(DEFAULT_MAX_QTY)}
                           className="custom-form-input w-100"
                           size="large"
                         />
@@ -610,7 +764,12 @@ const AddNewProduct: React.FC = () => {
                                 options={attr.options.map((opt) => ({ value: opt, label: opt }))}
                                 allowClear
                               />
-                            ) : attr.type === "select" || attr.type === "color" ? (
+                            ) : attr.type === "color" ? (
+                              <ColorInput
+                                options={attr.options}
+                                placeholder={`Type or pick ${attr.label}`}
+                              />
+                            ) : attr.type === "select" ? (
                               <Select
                                 placeholder={`Select ${attr.label}`}
                                 className="custom-form-select"
@@ -645,14 +804,53 @@ const AddNewProduct: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {!isEdit && (
+              <div className="form-card-surface card-info-box p-4 mt-4">
+                <h3 className="card-inner-heading mb-1">First Variant</h3>
+                <p className="text-muted small mb-4">
+                  Colour, price, stock and media for the first variant. You can add more variants after creating the product.
+                </p>
+                <VariantFields prefix={["firstVariant"]} />
+                <Form.Item label="Images & Videos" className="mb-0">
+                  <VariantMediaUploader
+                    value={firstVariantMedia}
+                    onChange={setFirstVariantMedia}
+                    onBusyChange={setMediaBusy}
+                  />
+                </Form.Item>
+              </div>
+            )}
           </div>
 
           <div className="col-12 col-lg-4">
             <div className="d-flex flex-column gap-4">
               {isEdit && product && (
-                <div className="form-card-surface p-4">
-                  <h3 className="card-inner-heading mb-4">Status</h3>
-
+                <Collapse
+                  className="form-card-surface"
+                  bordered={false}
+                  size="small"
+                  // Open by default only when the approver has something to act on
+                  defaultActiveKey={canApprove && (product.approvalStatus === "pending" || product.pendingChanges) ? ["status"] : []}
+                  items={[
+                    {
+                      key: "status",
+                      label: (
+                        <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                          <span className="fw-semibold">Status</span>
+                          <span className="d-flex align-items-center gap-1">
+                            <Tag color={statusColors[product.approvalStatus]} className="m-0">
+                              {product.approvalStatus.toUpperCase()}
+                            </Tag>
+                            <Tag color={product.isActive ? "green" : "default"} className="m-0">
+                              {product.isActive ? "ACTIVE" : "INACTIVE"}
+                            </Tag>
+                            {product.pendingChanges && <Tag color="orange" className="m-0">EDIT PENDING</Tag>}
+                          </span>
+                        </div>
+                      ),
+                      children: (
+                        <div>
                   <div className="d-flex align-items-center justify-content-between mb-3">
                     <span className="toggle-label-text">Approval Status</span>
                     <Tag color={statusColors[product.approvalStatus]}>
@@ -709,26 +907,15 @@ const AddNewProduct: React.FC = () => {
                       </Button>
                     </div>
                   )}
-                </div>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
               )}
 
-              <div className="action-button-stack d-flex flex-column gap-2 mt-2">
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={submitting}
-                  className="brand-submit-btn w-100 btn-lg"
-                  size="large"
-                >
-                  {isEdit ? "Save Changes" : "Create Product"}
-                </Button>
-                <Button
-                  className="brand-cancel-btn w-100 btn-lg"
-                  size="large"
-                  onClick={() => navigate("/products")}
-                >
-                  Cancel
-                </Button>
+              <div style={{ position: "sticky", top: 16 }}>
+                <ProductPreview data={previewData} />
               </div>
             </div>
           </div>
@@ -768,7 +955,7 @@ const AddNewProduct: React.FC = () => {
           <div className="row g-4 mt-4">
             <div className="col-12">
               <div className="form-card-surface card-info-box p-4">
-                <h3 className="card-inner-heading mb-4">Product Images (Customer Preview)</h3>
+                <h3 className="card-inner-heading mb-4">Product Media (Customer Preview)</h3>
                 <div className="row g-4">
                   {variants.map((variant) => (
                     <div className="col-12 col-md-6 col-lg-4" key={variant._id}>

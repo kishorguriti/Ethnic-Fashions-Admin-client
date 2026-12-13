@@ -84,3 +84,25 @@ export const changeAdminPassword = (data: {
     "/admin/profile/change-password",
     data,
   );
+
+export interface AuditLogQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  adminId?: string;
+  targetType?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface AuditLogResponse {
+  items: ActivityLogEntry[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  filters: { targetTypes: string[]; admins: { _id: string; name: string }[] };
+}
+
+export const getAuditLogs = (params: AuditLogQuery) =>
+  axiosInstance.get<{ success: boolean; data: AuditLogResponse }>(
+    "/admin/audit-logs",
+    { params },
+  );

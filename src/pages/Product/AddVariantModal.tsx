@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Form, Input, InputNumber, Button, Upload, Image, message } from "antd";
-import { LoadingOutlined, PlusOutlined } from "@ant-design/icons";
-import type { UploadProps } from "antd";
+import { Modal, Form, Button, message } from "antd";
 import {
   addVariant,
   updateVariant,
   type ProductVariant,
 } from "../../services/productApi";
-import { uploadImageAsset, type Asset } from "../../services/assetApi";
+import type { Asset } from "../../services/assetApi";
+import VariantFields, { DEFAULT_VARIANT_COLOR } from "./VariantFields";
+import VariantMediaUploader from "./VariantMediaUploader";
 
 interface AddVariantModalProps {
   open: boolean;
@@ -34,7 +34,7 @@ const AddVariantModal: React.FC<AddVariantModalProps> = ({
 }) => {
   const [form] = Form.useForm<FormValues>();
   const [submitting, setSubmitting] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [media, setMedia] = useState<Asset[]>([]);
 
   const isEdit = !!editingVariant;
@@ -53,43 +53,12 @@ const AddVariantModal: React.FC<AddVariantModalProps> = ({
       setMedia(editingVariant.media || []);
     } else {
       form.resetFields();
+      form.setFieldsValue({ color: DEFAULT_VARIANT_COLOR });
       setMedia([]);
     }
   }, [open, editingVariant, form]);
 
-  const handleUpload = async (file: File) => {
-    setUploading(true);
-    try {
-      const res = await uploadImageAsset(file, "products");
-      setMedia((prev) => [...prev, res.data.data.asset]);
-      message.success("Upload successful");
-    } catch (err: any) {
-      message.error(err?.response?.data?.message || "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const uploadProps: UploadProps = {
-    showUploadList: false,
-    multiple: true,
-    accept: "image/*",
-    beforeUpload: (file) => {
-      handleUpload(file);
-      return false;
-    },
-  };
-
-  const removeMedia = (id: string) => {
-    setMedia((prev) => prev.filter((m) => m._id !== id));
-  };
-
   const handleFinish = async (values: FormValues) => {
-    if (values.sellingPrice > values.mrp) {
-      message.error("Selling price cannot be greater than MRP");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const payload = {
@@ -137,83 +106,10 @@ const AddVariantModal: React.FC<AddVariantModalProps> = ({
           requiredMark={false}
           autoComplete="off"
         >
-          <div className="row g-3">
-            <div className="col-12 col-md-6">
-              <Form.Item
-                label="Color"
-                name="color"
-                rules={[{ required: true, message: "Please enter a color" }]}
-              >
-                <Input placeholder="e.g., Red" size="large" />
-              </Form.Item>
-            </div>
-            <div className="col-12 col-md-6">
-              <Form.Item label="Size" name="size">
-                <Input placeholder="e.g., M (leave blank for Free Size)" size="large" />
-              </Form.Item>
-            </div>
-          </div>
+          <VariantFields />
 
-          <div className="row g-3">
-            <div className="col-12 col-md-4">
-              <Form.Item
-                label="MRP"
-                name="mrp"
-                rules={[{ required: true, message: "Please enter MRP" }]}
-              >
-                <InputNumber className="w-100" size="large" min={1} />
-              </Form.Item>
-            </div>
-            <div className="col-12 col-md-4">
-              <Form.Item
-                label="Selling Price"
-                name="sellingPrice"
-                rules={[{ required: true, message: "Please enter selling price" }]}
-              >
-                <InputNumber className="w-100" size="large" min={1} />
-              </Form.Item>
-            </div>
-            <div className="col-12 col-md-4">
-              <Form.Item label="Stock" name="stock">
-                <InputNumber className="w-100" size="large" min={0} />
-              </Form.Item>
-            </div>
-          </div>
-
-          <Form.Item label="Images">
-            <div className="d-flex flex-wrap gap-2">
-              {media.map((m) => (
-                <div
-                  key={m._id}
-                  style={{ position: "relative", width: 96, height: 96 }}
-                >
-                  <Image
-                    src={m.url}
-                    alt="variant"
-                    width="100%"
-                    height="100%"
-                    style={{ objectFit: "cover", borderRadius: 8 }}
-                    preview={{ mask: "Zoom" }}
-                  />
-                  <Button
-                    size="small"
-                    danger
-                    type="primary"
-                    shape="circle"
-                    style={{ position: "absolute", top: -8, right: -8 }}
-                    onClick={() => removeMedia(m._id)}
-                  >
-                    ×
-                  </Button>
-                </div>
-              ))}
-              <Upload {...uploadProps} listType="picture-card">
-                <div>
-                  {uploading ? <LoadingOutlined /> : <PlusOutlined />}
-                  <div className="mt-1">Upload</div>
-                </div>
-              </Upload>
-            </div>
+          <Form.Item label="Images & Videos">
+            <VariantMediaUploader value={media} onChange={setMedia} onBusyChange={setBusy} />
           </Form.Item>
 
           <Form.Item className="mb-0 mt-3">
@@ -221,6 +117,7 @@ const AddVariantModal: React.FC<AddVariantModalProps> = ({
               type="primary"
               htmlType="submit"
               loading={submitting}
+              disabled={busy}
               className="brand-submit-action-btn w-100 d-flex align-items-center justify-content-center"
               size="large"
             >

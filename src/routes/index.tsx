@@ -22,6 +22,7 @@ import { NotificationManagement } from "../pages/Notifications/NotificationManag
 import ContentManagement from "../pages/ContentManagement/CMSManager";
 import PartnersTable from "../pages/Partners/PartnersTable";
 import PendingApprovals from "../pages/Approvals/PendingApprovals";
+import AuditLogs from "../pages/AuditLogs/AuditLogs";
 // import ShoppingCart from "../features/cart/ShoppingCart";
 
 export default function AppRoutes() {
@@ -55,6 +56,7 @@ export default function AppRoutes() {
           <Route path="content-management" element={<ContentManagement />} />
           <Route path="partners" element={<PartnersTable />} />
           <Route path="pending-approvals" element={<PendingApprovals />} />
+          <Route path="audit-logs" element={<AuditLogs />} />
         </Route>
       </Route>
       <Route path="/login" element={<Login />} />

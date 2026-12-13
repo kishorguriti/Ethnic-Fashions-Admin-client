@@ -88,6 +88,7 @@ import {
   RightOutlined,
   TeamOutlined,
   FileSearchOutlined,
+  AuditOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../hooks";
@@ -207,6 +208,13 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed }) => {
       label: "CMS / Content",
       icon: <ContainerOutlined />,
       link: "/content-management",
+      visibleRoles: ADMIN_ONLY,
+    },
+    {
+      id: "audit-logs",
+      label: "Audit Logs",
+      icon: <AuditOutlined />,
+      link: "/audit-logs",
       visibleRoles: ADMIN_ONLY,
     },
     {
