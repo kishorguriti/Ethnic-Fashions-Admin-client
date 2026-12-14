@@ -4,6 +4,7 @@ import { LoadingOutlined, UploadOutlined } from '@ant-design/icons';
 import type { UploadProps } from 'antd';
 import { getStoreSettings, updateStoreSettings, type StoreSettings as StoreSettingsType } from '../services/adminApi';
 import { uploadImageAsset } from '../services/assetApi';
+import ShippingSettings from './ShippingSettings';
 
 interface StoreSettingsFormValues {
   storeName: string;
@@ -101,8 +102,10 @@ const StoreSettings: React.FC = () => {
         ))}
       </div>
 
+      {activeTab === 'Shipping' && <ShippingSettings />}
+
       {/* 3. Core Store Information Panel Form Box Surface Layout */}
-      <div className="settings-card-surface p-4 bg-white border">
+      <div className="settings-card-surface p-4 bg-white border" style={{ display: activeTab === 'Shipping' ? 'none' : undefined }}>
         <h3 className="card-inner-headline mb-4">Store Information</h3>
 
         <Form

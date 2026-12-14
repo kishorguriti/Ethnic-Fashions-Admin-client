@@ -24,6 +24,14 @@ export interface StoreSettings {
   contactPhone?: string;
   storeAddress?: string;
   logoUrl?: string;
+  // Shipping & delivery
+  freeShippingEnabled?: boolean;
+  freeShippingThreshold?: number;
+  standardShippingFee?: number;
+  expressShippingFee?: number;
+  // Announcement bar
+  announcementEnabled?: boolean;
+  announcementText?: string;
 }
 
 export const getDashboardOverview = () =>

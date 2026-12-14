@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Coupons from "./Coupons";
+import Offers from "./Offers";
 import EmailCampaignsDashboard from "./EmailCampaigns";
 import BannersPromotions from "./BannersPromotions";
 
@@ -18,7 +19,7 @@ const MarketingDashboard: React.FC = () => {
 
       {/* 2. Top Navigation Sub-menu Tabs Strip */}
       <div className="dashboard-subnav-strip d-flex gap-2 align-items-center p-2 mb-4">
-        {["Coupons", "Email Campaigns", "Banners & Promotions"].map(
+        {["Coupons", "Email Campaigns", "Banners & Promotions", "Offers"].map(
           (tab, i: any) => (
             <button
               key={tab}
@@ -33,6 +34,7 @@ const MarketingDashboard: React.FC = () => {
       {activeTab === 0 && <Coupons />}
       {activeTab === 1 && <EmailCampaignsDashboard />}
       {activeTab === 2 && <BannersPromotions />}
+      {activeTab === 3 && <Offers />}
     </div>
   );
 };

@@ -34,7 +34,7 @@
 //       <div className="sidebar-brand-header d-flex align-items-center justify-content-between px-3 py-4">
 //         {!collapsed && (
 //           <div className="brand-logo-group d-flex align-items-center gap-2">
-//             <div className="brand-gradient-dot" />
+//             <img src="/logo.png" alt="Ethnic Fashion" style={{ width: 36, height: 36, objectFit: "contain" }} />
 //             <span className="brand-title-text">Ethnic Fashion</span>
 //           </div>
 //         )}
@@ -245,7 +245,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed }) => {
       <div className="sidebar-brand-header d-flex align-items-center justify-content-between px-3 py-4 flex-shrink-0">
         {!collapsed && (
           <div className="brand-logo-group d-flex align-items-center gap-2">
-            <div className="brand-gradient-dot" />
+            <img src="/logo.png" alt="Ethnic Fashion" style={{ width: 36, height: 36, objectFit: "contain" }} />
             <span className="brand-title-text">Ethnic Fashion</span>
           </div>
         )}
