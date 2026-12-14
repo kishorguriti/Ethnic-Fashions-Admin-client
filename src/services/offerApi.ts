@@ -10,6 +10,7 @@ export interface Offer {
   title: string;
   description?: string;
   icon?: string;
+  iconUrl?: string;
   type: OfferType;
   value: number;
   maxDiscountCap?: number | null;
@@ -29,6 +30,7 @@ export interface OfferPayload {
   title: string;
   description?: string;
   icon?: string;
+  iconUrl?: string;
   type: OfferType;
   value?: number;
   maxDiscountCap?: number | null;
