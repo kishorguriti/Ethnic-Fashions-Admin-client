@@ -16,6 +16,7 @@ import OfferIconPicker from "../../components/OfferIconPicker";
 
 interface FormValues {
   icon: string;
+  iconUrl?: string;
   title: string;
   description?: string;
   type: OfferType;
@@ -62,6 +63,7 @@ const Offers: React.FC = () => {
   const appliesTo = Form.useWatch("appliesTo", form);
   const buyQty = Form.useWatch("buyQty", form);
   const getQty = Form.useWatch("getQty", form);
+  const iconUrl = Form.useWatch("iconUrl", form);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +91,7 @@ const Offers: React.FC = () => {
     setEditing(null);
     form.resetFields();
     form.setFieldsValue({
-      icon: "🎁", type: "bogo", buyQty: 1, getQty: 1, appliesTo: "product", isActive: true,
+      icon: "🎁", iconUrl: "", type: "bogo", buyQty: 1, getQty: 1, appliesTo: "product", isActive: true,
       period: [dayjs().startOf("day"), dayjs().add(30, "day").endOf("day")],
     });
     setModalOpen(true);
@@ -99,7 +101,7 @@ const Offers: React.FC = () => {
     setEditing(o);
     form.resetFields();
     form.setFieldsValue({
-      icon: o.icon || "🎁", title: o.title, description: o.description, type: o.type, value: o.value,
+      icon: o.icon || "🎁", iconUrl: o.iconUrl || "", title: o.title, description: o.description, type: o.type, value: o.value,
       maxDiscountCap: o.maxDiscountCap ?? undefined, buyQty: o.buyQty ?? 1, getQty: o.getQty ?? 1,
       appliesTo: o.appliesTo,
       products: [...(o.products || []).map((p) => p._id), ...(o.product ? [o.product._id] : [])],
@@ -112,6 +114,7 @@ const Offers: React.FC = () => {
     const payload: OfferPayload = {
       title: v.title.trim(),
       icon: v.icon || "🎁",
+      iconUrl: v.iconUrl || "",
       description: v.description?.trim() || "",
       type: v.type,
       appliesTo: v.appliesTo,
@@ -144,7 +147,9 @@ const Offers: React.FC = () => {
       title: "Offer", dataIndex: "title",
       render: (_, o) => (
         <div>
-          <div className="fw-semibold"><span style={{ fontSize: 18, marginRight: 6 }}>{o.icon || "🎁"}</span>{o.title}</div>
+          <div className="fw-semibold">{o.iconUrl
+            ? <img src={o.iconUrl} alt="" style={{ width: 22, height: 22, objectFit: "contain", marginRight: 6, verticalAlign: "middle" }} />
+            : <span style={{ fontSize: 18, marginRight: 6 }}>{o.icon || "🎁"}</span>}{o.title}</div>
           <Tag color={o.type === "bogo" ? "magenta" : "purple"} className="mt-1">{offerLabel(o)}</Tag>
         </div>
       ),
@@ -239,11 +244,13 @@ const Offers: React.FC = () => {
           </Form.Item>
 
           <Form.Item
-            name="icon"
             label="Icon (shown on the store with this offer)"
-            extra="Pick a festival icon, or click the big button for any emoji."
+            extra="Pick a festival emoji, click the big button for any emoji, or upload your own image (square PNG/WebP with a transparent background looks best)."
           >
-            <OfferIconPicker />
+            <Form.Item name="icon" noStyle>
+              <OfferIconPicker imageUrl={iconUrl} onImageChange={(u) => form.setFieldValue("iconUrl", u)} />
+            </Form.Item>
+            <Form.Item name="iconUrl" hidden><Input /></Form.Item>
           </Form.Item>
 
           <Form.Item name="title" label="Offer name (shown to customers)" rules={[{ required: true, min: 3, message: "At least 3 characters" }]}>
