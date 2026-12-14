@@ -17,12 +17,13 @@ $primary-gradient: linear-gradient(135deg, #a800e6 0%, #ff007f 100%);
 
   .header-group {
     .icon-wrapper {
-      width: 56px;
-      height: 56px;
-      background: $primary-gradient;
-      border-radius: 14px;
-      box-shadow:0px 1px 3px 0px #0000001A !important;
-  border: 0.8px solid #E5E7EB !important;
+      // Sized to fit the logo image so it is not clipped
+      width: auto;
+      height: auto;
+
+      img {
+        display: block;
+      }
 
       .lock-icon {
         font-size: 24px;
@@ -122,5 +123,45 @@ $primary-gradient: linear-gradient(135deg, #a800e6 0%, #ff007f 100%);
   .footer-copyright {
     font-size: 12px;
     color: $text-muted-gray;
+  }
+
+  padding-top: 24px;
+  padding-bottom: 24px;
+  overflow-y: auto;
+
+  // Short viewports (laptops, zoomed browsers): compact so it fits on screen
+  @media (max-height: 820px) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+
+    .header-group {
+      margin-bottom: 12px !important;
+
+      .icon-wrapper {
+        margin-bottom: 4px !important;
+
+        img {
+          width: 64px !important;
+          height: 64px !important;
+        }
+      }
+
+      .main-title { font-size: 22px; }
+    }
+
+    .login-card {
+      padding: 20px 24px;
+
+      .ant-steps { margin-bottom: 16px !important; }
+      .ant-form-item { margin-bottom: 14px; }
+      .action-row { margin-bottom: 16px !important; }
+    }
+
+    .footer-copyright { margin-top: 12px !important; }
+  }
+
+  // Small phones
+  @media (max-width: 480px) {
+    .login-card { padding: 20px 16px; }
   }
 }

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Form, Input, Checkbox, Button, Alert, Steps, message } from "antd";
-import { LockOutlined, MailOutlined } from "@ant-design/icons";
+import { MailOutlined } from "@ant-design/icons";
 import { useNavigate, Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { loginUser, verifyOtp, resendOtp, resetOtpStep } from "./authSlice";
@@ -83,7 +83,7 @@ const AdminLogin: React.FC = () => {
       {/* Top Header Logo & Heading Group */}
       <div className="text-center mb-4 header-group">
         <div className="icon-wrapper d-inline-flex align-items-center justify-content-center mb-3">
-          <LockOutlined className="lock-icon" />
+          <img src="/logo.png" alt="Ethnic Fashion" style={{ width: 96, height: 96, objectFit: "contain" }} />
         </div>
         <h1 className="main-title mb-1">Admin Login</h1>
         <p className="subtitle-text">Sign in to your admin dashboard</p>
