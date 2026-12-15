@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Form, Input, InputNumber, Button, message } from "antd";
+import { Modal, Form, Input, InputNumber, Button, Upload, message } from "antd";
+import { PictureOutlined, LoadingOutlined, DeleteOutlined } from "@ant-design/icons";
+import { uploadImageAsset } from "../../services/assetApi";
 import {
   createCategory,
   updateCategory,
@@ -34,12 +36,49 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
   const [confirmLoading, setConfirmLoading] = useState<boolean>(false);
   const isEdit = !!editingCategory;
 
+  // Image: id is what we save, url is for the preview.
+  const [imageId, setImageId] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageTouched, setImageTouched] = useState(false);
+
+  const handleUpload = async (file: File) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      message.error("Use a PNG, JPEG or WebP image");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      message.error("Image must be under 5 MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const res = await uploadImageAsset(file, "categories");
+      setImageId(res.data.data.asset._id);
+      setImageUrl(res.data.data.asset.url);
+      setImageTouched(true);
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || "Image upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = () => {
+    setImageId(null);
+    setImageUrl(null);
+    setImageTouched(true);
+  };
+
   useEffect(() => {
     if (open) {
       form.setFieldsValue({
         name: editingCategory?.name ?? "",
         displayOrder: editingCategory?.displayOrder ?? undefined,
       });
+      setImageId(null);
+      setImageUrl(editingCategory?.image?.url ?? null);
+      setImageTouched(false);
     }
   }, [open, editingCategory, form]);
 
@@ -50,6 +89,8 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
         const res = await updateCategory(editingCategory._id, {
           name: values.name,
           displayOrder: values.displayOrder,
+          // Only send image when the admin changed it (upload or remove)
+          ...(imageTouched ? { image: imageId } : {}),
         });
         message.success(res.data.message);
         onSuccess(res.data.data.category);
@@ -57,6 +98,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
         const res = await createCategory({
           name: values.name,
           displayOrder: values.displayOrder,
+          ...(imageId ? { image: imageId } : {}),
           ...(parentId ? { parent: parentId } : {}),
         });
         message.success(res.data.message);
@@ -120,6 +162,48 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
               className="custom-capsule-input"
               size="large"
             />
+          </Form.Item>
+
+          {/* Category image — shown in the store menu and category tiles */}
+          <Form.Item
+            label="Image"
+            extra="Shown in the store menu and category pages. Square images work best (PNG, JPEG or WebP, max 5 MB)."
+          >
+            <div className="category-image-field">
+              <Upload
+                accept="image/png,image/jpeg,image/webp"
+                showUploadList={false}
+                beforeUpload={(f) => { handleUpload(f); return false; }}
+                disabled={uploading}
+              >
+                <div className={`category-image-drop ${imageUrl ? "has-image" : ""}`} role="button" tabIndex={0}>
+                  {uploading ? (
+                    <LoadingOutlined />
+                  ) : imageUrl ? (
+                    <img src={imageUrl} alt="Category" />
+                  ) : (
+                    <>
+                      <PictureOutlined />
+                      <span>Upload</span>
+                    </>
+                  )}
+                </div>
+              </Upload>
+              {imageUrl && !uploading && (
+                <div className="d-flex flex-column gap-1">
+                  <Upload
+                    accept="image/png,image/jpeg,image/webp"
+                    showUploadList={false}
+                    beforeUpload={(f) => { handleUpload(f); return false; }}
+                  >
+                    <Button size="small">Replace</Button>
+                  </Upload>
+                  <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={removeImage}>
+                    Remove
+                  </Button>
+                </div>
+              )}
+            </div>
           </Form.Item>
 
           {/* Display Order Numeric Input Field */}

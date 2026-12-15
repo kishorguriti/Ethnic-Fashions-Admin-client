@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import SessionWatcher from "../components/SessionWatcher";
 import { Input, Badge, Avatar, Dropdown, type MenuProps } from "antd";
 import {
   SearchOutlined,
@@ -71,6 +72,7 @@ const Layout: React.FC = () => {
 
   return (
     <div className="dashboard-wrapper d-flex min-vh-100">
+      <SessionWatcher />
       {/* Dynamic Sidebar navigation element */}
       <Sidebar
         collapsed={sidebarCollapsed}

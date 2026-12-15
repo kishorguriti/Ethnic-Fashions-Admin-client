@@ -31,11 +31,15 @@ export interface CreateCategoryPayload {
   name: string;
   parent?: string;
   displayOrder?: number;
+  /** Asset id from uploadImageAsset() */
+  image?: string;
 }
 
 export interface UpdateCategoryPayload {
   name?: string;
   displayOrder?: number;
+  /** Asset id; null removes the image */
+  image?: string | null;
 }
 
 interface CategoryResponse {

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Form, Input, Checkbox, Button, Alert, Steps, message } from "antd";
 import { MailOutlined } from "@ant-design/icons";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { loginUser, verifyOtp, resendOtp, resetOtpStep } from "./authSlice";
 
@@ -16,6 +16,9 @@ interface OtpValues {
 }
 
 const AdminLogin: React.FC = () => {
+  // Set by forceLogout(): /login?session=expired | signed-out
+  const [searchParams] = useSearchParams();
+  const sessionReason = searchParams.get("session");
   const [loading, setLoading] = useState<boolean>(false);
   const [otpLoading, setOtpLoading] = useState<boolean>(false);
   const [resendLoading, setResendLoading] = useState<boolean>(false);
@@ -91,6 +94,18 @@ const AdminLogin: React.FC = () => {
 
       {/* Main Form Card Wrapper */}
       <div className="login-card w-100">
+        {sessionReason && (
+          <Alert
+            type={sessionReason === "expired" ? "warning" : "info"}
+            showIcon
+            className="mb-3"
+            message={
+              sessionReason === "expired"
+                ? "Your session has expired. Please log in again."
+                : "You were signed out. Please log in again."
+            }
+          />
+        )}
         <Steps
           current={step}
           size="small"
