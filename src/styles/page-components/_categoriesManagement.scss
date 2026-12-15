@@ -1,13 +1,11 @@
-// Custom layout color variables matching image specs
+// ── Admin → Categories ───────────────────────────────────────────────────────
 $brand-purple-glow: #a800e6;
-$bg-faint-gray: #fdfbfd;
 $text-dark-navy: #111827;
 $text-muted-gray: #6b7280;
-$border-card-trim: #edf0f5;
+$border: #e5e7eb;
 
 .categories-management-wrapper {
     background-color: #fafbfe;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
     .section-main-title {
         font-size: 22px;
@@ -16,11 +14,8 @@ $border-card-trim: #edf0f5;
         letter-spacing: -0.01em;
     }
 
-    .section-sub-desc {
-        font-size: 14px;
-    }
+    .section-sub-desc { font-size: 14px; }
 
-    // Top header button properties
     .add-category-brand-btn {
         background-color: $brand-purple-glow;
         border-color: $brand-purple-glow;
@@ -35,155 +30,234 @@ $border-card-trim: #edf0f5;
         }
     }
 
-    // Grid Structure Category Cards
-    .category-structure-card {
-        background-color: #ffffff;
-        // border: 1px solid $border-card-trim;
-        border-radius: 14px;
-        // box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.01);
-        box-shadow: 0px 1px 3px 0px #0000001A !important;
-        border: 0.8px solid #E5E7EB !important;
+    // ── Stats + search toolbar ───────────────────────────────────────────────
+    .cat-stat {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 10px 16px;
+        background: #fff;
+        border: 1px solid $border;
+        border-radius: 10px;
+        font-size: 13px;
+        color: $text-muted-gray;
 
-        .card-cat-title {
-            font-size: 18px;
+        .cat-stat-num {
+            font-size: 20px;
             font-weight: 700;
             color: $text-dark-navy;
         }
 
-        .card-cat-count {
-            font-size: 13px;
+        &.cat-stat--warn .cat-stat-num { color: #d97706; }
+    }
+
+    .cat-search {
+        min-width: 280px;
+        border-radius: 8px;
+    }
+
+    // ── Category list ───────────────────────────────────────────────────────
+    .cat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .cat-row {
+        background: #fff;
+        border: 1px solid $border;
+        border-radius: 12px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+
+        &:hover { box-shadow: 0 4px 14px rgba(16, 24, 40, 0.07); }
+        &.is-open { border-color: rgba(168, 0, 230, 0.35); }
+        &.is-inactive .cat-row-head { opacity: 0.7; }
+    }
+
+    .cat-row-head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .cat-chevron {
+        font-size: 12px;
+        color: #9ca3af;
+        transition: transform 0.2s ease;
+    }
+    .is-open .cat-chevron { transform: rotate(90deg); color: $brand-purple-glow; }
+
+    .cat-thumb {
+        flex-shrink: 0;
+        border-radius: 10px;
+        object-fit: cover;
+        background: #f3f4f6;
+    }
+
+    .cat-thumb--empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #c0c4cc;
+        font-size: 18px;
+    }
+
+    .cat-row-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .cat-row-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: $text-dark-navy;
+        display: flex;
+        align-items: center;
+    }
+
+    .cat-row-meta {
+        font-size: 12.5px;
+        color: $text-muted-gray;
+        margin-top: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cat-hidden-tag {
+        font-size: 11px;
+        border: none;
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .cat-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: default;
+
+        .cat-order {
+            display: flex;
+            border-right: 1px solid $border;
+            padding-right: 8px;
+            margin-right: 4px;
         }
 
-        .icon-muted {
-            color: #9ca3af;
+        .ant-switch { margin: 0 6px; }
+    }
+
+    // ── Expanded body: subcategory tiles ─────────────────────────────────────
+    .cat-row-body {
+        border-top: 1px solid #f0f1f4;
+        padding: 16px 16px 18px 58px;
+        background: #fcfcfe;
+        border-radius: 0 0 12px 12px;
+    }
+
+    .sub-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .sub-tile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        background: #fff;
+        border: 1px solid $border;
+        border-radius: 10px;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+        &:hover {
+            border-color: rgba(168, 0, 230, 0.35);
+            box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
         }
 
-        .sub-lbl-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: $text-dark-navy;
+        &.is-inactive {
+            background: #fafafa;
+            .sub-tile-name, .cat-thumb { opacity: 0.6; }
         }
 
-        // Individual subcategory item bar shapes
-        .sub-row-item {
-            background-color: $bg-faint-gray;
-            border-radius: 8px;
-            //   border: 1px solid #f6f2f7;
-            transition: background-color 0.2s;
-            // box-shadow: 0px 1px 3px 0px #0000001A !important;
-            // border: 0.8px solid #E5E7EB !important;
-            cursor: pointer;
+        .cat-thumb { border-radius: 8px; }
+    }
 
-            &:hover {
-                background-color: #f5edf7;
-            }
+    .sub-tile-info {
+        flex: 1;
+        min-width: 0;
+    }
 
-            .sub-name-lbl {
-                font-size: 14px;
-                color: #374151;
-                font-weight: 500;
-            }
+    .sub-tile-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #374151;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 
-            .chevron-icon-muted {
-                font-size: 11px;
-                color: #9ca3af;
-            }
-        }
+    .sub-tile-meta {
+        font-size: 11.5px;
+        color: $text-muted-gray;
+    }
 
-        .add-sub-dashed-btn {
-            border-radius: 8px;
-            height: 38px;
-            color: #374151;
-            font-weight: 600;
-            border-color: #d1d5db;
+    .sub-tile-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
 
-            &:hover {
-                border-color: $brand-purple-glow;
-                color: $brand-purple-glow;
-            }
+        .ant-switch { margin-right: 4px; }
+    }
+
+    .add-sub-dashed-btn {
+        border-radius: 8px;
+        height: 36px;
+        color: #374151;
+        font-weight: 600;
+        border-color: #d1d5db;
+
+        &:hover {
+            border-color: $brand-purple-glow !important;
+            color: $brand-purple-glow !important;
         }
     }
 
-    // Bottom Category Data Table Card
-    .category-details-table-card {
-        // border: 1px solid $border-card-trim;
+    // ── Empty state ─────────────────────────────────────────────────────────
+    .cat-empty {
+        text-align: center;
+        padding: 56px 24px;
+        background: #fff;
+        border: 1px dashed #d1d5db;
         border-radius: 14px;
-        // box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.01);
-        box-shadow: 0px 1px 3px 0px #0000001A !important;
-        border: 0.8px solid #E5E7EB !important;
 
-        .table-inner-heading {
-            font-size: 16px;
-            font-weight: 700;
-            color: $text-dark-navy;
-        }
+        .cat-empty-icon { font-size: 42px; color: $brand-purple-glow; opacity: 0.6; }
+        h4 { margin: 14px 0 6px; font-weight: 700; color: $text-dark-navy; }
     }
 
-    // Ant Design Table Component clean overrides matching images look
-    .custom-branding-table {
-        .ant-table-thead>tr>th {
-            background-color: transparent !important;
-            color: $text-muted-gray;
-            font-size: 12px;
-            font-weight: 600;
-            border-bottom: 1px solid #E5E7EB;
-            padding: 12px 16px;
+    // ── Small screens ───────────────────────────────────────────────────────
+    @media (max-width: 767px) {
+        .cat-search { min-width: 0; flex: 1; }
+
+        .cat-row-head {
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
-        .ant-table-tbody>tr>td {
-            border-bottom: 1px solid #E5E7EB;
-            padding: 16px;
-            font-size: 14px;
+        .cat-row-actions {
+            width: 100%;
+            justify-content: flex-end;
+            padding-top: 6px;
+            border-top: 1px dashed #f0f1f4;
         }
 
-        .category-bold-title {
-            color: $text-dark-navy;
-            font-weight: 700;
-        }
-
-        .sub-count-txt {
-            color: #4b5563;
-            font-weight: 500;
-        }
-
-        .product-count-txt {
-            color: #111827;
-            font-weight: 500;
-        }
-
-        // Dynamic Pill Badges matching layout highlights
-        .status-badge-pill {
-            border: none;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 12px;
-            border-radius: 6px;
-
-            &.pill-active {
-                background-color: #ecfdf5;
-                color: #10b981;
-            }
-        }
-
-        // Action Row Buttons typography highlights
-        .action-btn-edit {
-            color: $text-dark-navy;
-            font-weight: 600;
-            font-size: 13px;
-
-            &:hover {
-                color: $brand-purple-glow !important;
-            }
-        }
-
-        .action-btn-delete {
-            font-weight: 600;
-            font-size: 13px;
-            color: #ef4444;
-
-            &:hover {
-                color: #dc2626 !important;
-            }
-        }
+        .cat-row-body { padding-left: 16px; }
+        .sub-grid { grid-template-columns: 1fr; }
     }
 }

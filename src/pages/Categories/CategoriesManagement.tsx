@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Button, Table, Tag, Switch, Modal, Alert, Empty, Spin, message } from "antd";
+import React, { useEffect, useMemo, useState } from "react";
+import { Button, Switch, Modal, Alert, Empty, Skeleton, Input, Tooltip, Tag, message } from "antd";
 import {
   PlusOutlined,
   EditOutlined,
@@ -7,8 +7,11 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
   ExclamationCircleOutlined,
+  SearchOutlined,
+  RightOutlined,
+  AppstoreOutlined,
+  PictureOutlined,
 } from "@ant-design/icons";
-import type { ColumnsType } from "antd/es/table";
 import AddCategoryModal from "./AddCategoryModal";
 import {
   getAdminCategories,
@@ -18,99 +21,138 @@ import {
   type Category,
 } from "../../services/categoryApi";
 
+// Small square thumbnail, or a neutral placeholder when the category has no image.
+const Thumb: React.FC<{ cat: Category; size?: number }> = ({ cat, size = 48 }) =>
+  cat.image?.url ? (
+    <img src={cat.image.url} alt="" className="cat-thumb" style={{ width: size, height: size }} />
+  ) : (
+    <div className="cat-thumb cat-thumb--empty" style={{ width: size, height: size }}>
+      <PictureOutlined />
+    </div>
+  );
+
 const CategoriesManagement: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [modalParentId, setModalParentId] = useState<string | null>(null);
   const [modalParentName, setModalParentName] = useState<string | undefined>(undefined);
 
-  const fetchCategories = async () => {
-    setLoading(true);
+  const fetchCategories = async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     setError(null);
     try {
       const res = await getAdminCategories();
       setCategories(res.data.data.categories);
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Failed to load categories.",
-      );
+      setError(err?.response?.data?.message || "Failed to load categories.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCategories();
+    fetchCategories(true);
   }, []);
 
-  const handleOpenAddCategory = () => {
+  // ── Derived data ──────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const subs = categories.flatMap((c) => c.subcategories || []);
+    const inactive = [...categories, ...subs].filter((c) => !c.isActive).length;
+    return { categories: categories.length, subcategories: subs.length, inactive };
+  }, [categories]);
+
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(() => {
+    if (!q) return categories;
+    return categories
+      .map((c) => {
+        const selfMatch = c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q);
+        const subs = (c.subcategories || []).filter((s) => s.name.toLowerCase().includes(q));
+        return selfMatch ? c : subs.length ? { ...c, subcategories: subs } : null;
+      })
+      .filter(Boolean) as Category[];
+  }, [categories, q]);
+
+  // While searching, open every matching category so hits are visible.
+  const isOpen = (id: string) => (q ? true : expanded.has(id));
+  const toggleOpen = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  const allOpen = categories.length > 0 && categories.every((c) => expanded.has(c._id));
+
+  // ── Modal handlers ────────────────────────────────────────────────────────
+  const openAddCategory = () => {
     setEditingCategory(null);
     setModalParentId(null);
     setModalParentName(undefined);
     setModalOpen(true);
   };
 
-  const handleOpenAddSubcategory = (cat: Category) => {
+  const openAddSubcategory = (cat: Category) => {
     setEditingCategory(null);
     setModalParentId(cat._id);
     setModalParentName(cat.name);
     setModalOpen(true);
   };
 
-  const handleOpenEdit = (cat: Category, parentId: string | null) => {
+  const openEdit = (cat: Category, parentId: string | null) => {
     setEditingCategory(cat);
     setModalParentId(parentId);
     setModalParentName(undefined);
     setModalOpen(true);
   };
 
-  const onClose = () => {
-    setModalOpen(false);
-  };
-
   const onSuccess = () => {
     setModalOpen(false);
+    if (modalParentId) setExpanded((prev) => new Set(prev).add(modalParentId));
     fetchCategories();
   };
 
-  const handleDeleteCategory = (catId: string, name: string) => {
+  // ── Actions ───────────────────────────────────────────────────────────────
+  const handleDelete = (cat: Category, isSub: boolean) => {
+    const subCount = cat.subcategories?.length ?? 0;
     Modal.confirm({
-      title: `Are you sure you want to delete ${name}?`,
+      title: `Delete “${cat.name}”?`,
       icon: <ExclamationCircleOutlined className="text-danger" />,
-      content:
-        "This will also remove all associated subcategories.",
-      okText: "Yes, Delete",
+      content: isSub
+        ? "Products in this subcategory will no longer appear under it on the store."
+        : subCount
+          ? `Its ${subCount} subcategor${subCount === 1 ? "y" : "ies"} will be removed too.`
+          : "This category will be removed from the store.",
+      okText: "Delete",
       okType: "danger",
       cancelText: "Cancel",
       onOk: async () => {
         try {
-          const res = await deleteCategory(catId);
+          const res = await deleteCategory(cat._id);
           message.success(res.data.message);
           fetchCategories();
         } catch (err: any) {
-          message.error(
-            err?.response?.data?.message || "Failed to delete category.",
-          );
+          message.error(err?.response?.data?.message || "Failed to delete category.");
         }
       },
     });
   };
 
-  const handleToggleStatus = async (catId: string) => {
-    setTogglingId(catId);
+  const handleToggleStatus = async (id: string) => {
+    setTogglingId(id);
     try {
-      const res = await toggleCategoryStatus(catId);
+      const res = await toggleCategoryStatus(id);
       message.success(res.data.message);
-      fetchCategories();
+      await fetchCategories();
     } catch (err: any) {
-      message.error(
-        err?.response?.data?.message || "Failed to update status.",
-      );
+      message.error(err?.response?.data?.message || "Failed to update status.");
     } finally {
       setTogglingId(null);
     }
@@ -119,126 +161,65 @@ const CategoriesManagement: React.FC = () => {
   const handleMove = async (index: number, direction: "up" | "down") => {
     const targetIndex = direction === "up" ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= categories.length) return;
-
     const current = categories[index];
     const target = categories[targetIndex];
-
+    setMovingId(current._id);
     try {
       await Promise.all([
         reorderCategory(current._id, target.displayOrder),
         reorderCategory(target._id, current.displayOrder),
       ]);
-      fetchCategories();
+      await fetchCategories();
     } catch (err: any) {
-      message.error(
-        err?.response?.data?.message || "Failed to reorder categories.",
-      );
+      message.error(err?.response?.data?.message || "Failed to reorder categories.");
+    } finally {
+      setMovingId(null);
     }
   };
 
-  // Ant Design Categories Table Column setup
-  const tableColumns: ColumnsType<Category> = [
-    {
-      title: "Category",
-      dataIndex: "name",
-      key: "name",
-      render: (text) => <strong className="category-bold-title">{text}</strong>,
-    },
-    {
-      title: "Subcategories",
-      dataIndex: "subcategories",
-      key: "subcategories",
-      render: (subs: Category[]) => (
-        <span className="sub-count-txt">{subs.length} subcategories</span>
-      ),
-    },
-    {
-      title: "Status",
-      dataIndex: "isActive",
-      key: "isActive",
-      render: (isActive: boolean, record) => (
-        <div className="d-flex align-items-center gap-2">
-          <Tag className={`status-badge-pill pill-${isActive ? "active" : "inactive"}`}>
-            {isActive ? "Active" : "Inactive"}
-          </Tag>
-          <Switch
-            size="small"
-            checked={isActive}
-            loading={togglingId === record._id}
-            onChange={() => handleToggleStatus(record._id)}
-          />
-        </div>
-      ),
-    },
-    {
-      title: "Order",
-      key: "order",
-      render: (_, record, index) => (
-        <div className="d-inline-flex gap-1">
-          <Button
-            type="text"
-            size="small"
-            icon={<ArrowUpOutlined />}
-            disabled={index === 0}
-            onClick={() => handleMove(index, "up")}
-          />
-          <Button
-            type="text"
-            size="small"
-            icon={<ArrowDownOutlined />}
-            disabled={index === categories.length - 1}
-            onClick={() => handleMove(index, "down")}
-          />
-        </div>
-      ),
-    },
-    {
-      title: "Actions",
-      key: "actions",
-      align: "right",
-      render: (_, record) => (
-        <div className="table-actions d-inline-flex gap-3">
-          <Button
-            type="text"
-            icon={<EditOutlined />}
-            className="action-btn-edit"
-            onClick={() => handleOpenEdit(record, null)}
-          >
-            Edit
-          </Button>
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            className="action-btn-delete"
-            onClick={() => handleDeleteCategory(record._id, record.name)}
-          >
-            Delete
-          </Button>
-        </div>
-      ),
-    },
-  ];
-
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <>
       <div className="categories-management-wrapper container-fluid p-4">
-        {/* Top Heading Group Title Strip */}
-        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-4 gap-3">
+        {/* Header */}
+        <div className="cat-page-header d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
           <div>
             <h1 className="section-main-title mb-1">Categories</h1>
             <p className="section-sub-desc text-muted mb-0">
-              Manage product categories and subcategories
+              Organise how products are grouped in the store menu. Order here is the order customers see.
             </p>
           </div>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            className="add-category-brand-btn"
-            onClick={handleOpenAddCategory}
-          >
+          <Button type="primary" icon={<PlusOutlined />} className="add-category-brand-btn" onClick={openAddCategory}>
             Add Category
           </Button>
+        </div>
+
+        {/* Stats + search */}
+        <div className="cat-toolbar d-flex flex-column flex-lg-row gap-3 align-items-stretch align-items-lg-center mb-4">
+          <div className="cat-stats d-flex gap-3 flex-wrap">
+            <div className="cat-stat"><span className="cat-stat-num">{stats.categories}</span><span>Categories</span></div>
+            <div className="cat-stat"><span className="cat-stat-num">{stats.subcategories}</span><span>Subcategories</span></div>
+            <div className={`cat-stat ${stats.inactive ? "cat-stat--warn" : ""}`}>
+              <span className="cat-stat-num">{stats.inactive}</span><span>Hidden</span>
+            </div>
+          </div>
+          <div className="d-flex gap-2 ms-lg-auto">
+            <Input
+              allowClear
+              prefix={<SearchOutlined className="text-muted" />}
+              placeholder="Search categories & subcategories"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="cat-search"
+            />
+            {!q && categories.length > 0 && (
+              <Button
+                onClick={() => setExpanded(allOpen ? new Set() : new Set(categories.map((c) => c._id)))}
+              >
+                {allOpen ? "Collapse all" : "Expand all"}
+              </Button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -247,116 +228,124 @@ const CategoriesManagement: React.FC = () => {
             message={error}
             showIcon
             className="mb-4"
-            action={
-              <Button size="small" onClick={fetchCategories}>
-                Retry
-              </Button>
-            }
+            action={<Button size="small" onClick={() => fetchCategories(true)}>Retry</Button>}
           />
         )}
 
         {loading ? (
-          <div className="d-flex justify-content-center py-5">
-            <Spin size="large" />
+          <div className="cat-list">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="cat-row p-3"><Skeleton avatar active paragraph={{ rows: 1 }} /></div>
+            ))}
           </div>
         ) : categories.length === 0 ? (
-          !error && <Empty description="No categories found" className="py-5" />
+          !error && (
+            <div className="cat-empty">
+              <AppstoreOutlined className="cat-empty-icon" />
+              <h4>No categories yet</h4>
+              <p className="text-muted">Create your first category, then add subcategories inside it.</p>
+              <Button type="primary" icon={<PlusOutlined />} className="add-category-brand-btn" onClick={openAddCategory}>
+                Add Category
+              </Button>
+            </div>
+          )
+        ) : visible.length === 0 ? (
+          <Empty description={`No categories match “${query}”`} className="py-5" />
         ) : (
-          <>
-            {/* Grid Block View: Upper Flex Card Groups */}
-            <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-5">
-              {categories.map((cat) => (
-                <div className="col" key={cat._id}>
-                  <div className="category-structure-card h-100 p-4">
-                    {/* Card Header Strip with context settings buttons */}
-                    <div className="card-top-header d-flex justify-content-between align-items-start mb-2">
-                      <div>
-                        <h3 className="card-cat-title mb-1">{cat.name}</h3>
-                        <span className="card-cat-count text-muted">
-                          {cat.subcategories.length} subcategories
-                        </span>
+          <div className="cat-list">
+            {visible.map((cat) => {
+              const index = categories.findIndex((c) => c._id === cat._id);
+              const open = isOpen(cat._id);
+              const subs = cat.subcategories || [];
+              const total = categories[index]?.subcategories?.length ?? subs.length;
+              return (
+                <div key={cat._id} className={`cat-row ${open ? "is-open" : ""} ${cat.isActive ? "" : "is-inactive"}`}>
+                  {/* Category header row */}
+                  <div className="cat-row-head" onClick={() => toggleOpen(cat._id)}>
+                    <RightOutlined className="cat-chevron" />
+                    <Thumb cat={cat} />
+                    <div className="cat-row-info">
+                      <div className="cat-row-title">
+                        {cat.name}
+                        {!cat.isActive && <Tag className="ms-2 cat-hidden-tag">Hidden</Tag>}
                       </div>
-                      <div className="header-icon-actions d-flex gap-2">
-                        <Button
-                          type="text"
-                          icon={<EditOutlined className="icon-muted" />}
-                          size="small"
-                          onClick={() => handleOpenEdit(cat, null)}
-                        />
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          size="small"
-                          onClick={() => handleDeleteCategory(cat._id, cat.name)}
-                        />
+                      <div className="cat-row-meta">
+                        /{cat.slug} · {total} subcategor{total === 1 ? "y" : "ies"}
                       </div>
                     </div>
 
-                    {/* Subcategories Vertical List Segment Stack */}
-                    <div className="subcategories-list-area mt-3">
-                      <span className="sub-lbl-title mb-2 d-block">
-                        Subcategories:
-                      </span>
-                      <div className="sub-items-group d-flex flex-column gap-2 mb-3">
-                        {cat.subcategories.map((sub) => (
-                          <div
-                            key={sub._id}
-                            className="sub-row-item d-flex justify-content-between align-items-center px-3 py-2"
-                          >
-                            <span className="sub-name-lbl">{sub.name}</span>
-                            <div className="d-inline-flex gap-1">
-                              <Button
-                                type="text"
-                                size="small"
-                                icon={<EditOutlined className="icon-muted" />}
-                                onClick={() => handleOpenEdit(sub, cat._id)}
-                              />
-                              <Button
-                                type="text"
-                                danger
-                                size="small"
-                                icon={<DeleteOutlined />}
-                                onClick={() => handleDeleteCategory(sub._id, sub.name)}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Subcategory interactive addition handler button link */}
-                      <Button
-                        type="dashed"
-                        icon={<PlusOutlined />}
-                        className="add-sub-dashed-btn w-100 d-flex align-items-center justify-content-center"
-                        onClick={() => handleOpenAddSubcategory(cat)}
-                      >
-                        Add Subcategory
-                      </Button>
+                    {/* Controls — stop clicks from toggling the row */}
+                    <div className="cat-row-actions" onClick={(e) => e.stopPropagation()}>
+                      {!q && (
+                        <div className="cat-order">
+                          <Tooltip title="Move up">
+                            <Button type="text" size="small" icon={<ArrowUpOutlined />}
+                              disabled={index === 0 || movingId !== null}
+                              onClick={() => handleMove(index, "up")} />
+                          </Tooltip>
+                          <Tooltip title="Move down">
+                            <Button type="text" size="small" icon={<ArrowDownOutlined />}
+                              disabled={index === categories.length - 1 || movingId !== null}
+                              onClick={() => handleMove(index, "down")} />
+                          </Tooltip>
+                        </div>
+                      )}
+                      <Tooltip title={cat.isActive ? "Visible on store — click to hide" : "Hidden — click to show"}>
+                        <Switch size="small" checked={cat.isActive} loading={togglingId === cat._id}
+                          onChange={() => handleToggleStatus(cat._id)} />
+                      </Tooltip>
+                      <Tooltip title="Edit">
+                        <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(cat, null)} />
+                      </Tooltip>
+                      <Tooltip title="Delete">
+                        <Button type="text" danger icon={<DeleteOutlined />} onClick={() => handleDelete(cat, false)} />
+                      </Tooltip>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
 
-            {/* Table Section Block View: Category Details Area Layout */}
-            <div className="category-details-table-card p-4 bg-white">
-              <h4 className="table-inner-heading mb-4">Category Details</h4>
-              <Table
-                columns={tableColumns}
-                dataSource={categories}
-                rowKey="_id"
-                pagination={false}
-                scroll={{ x: "max-content" }}
-                className="custom-branding-table"
-              />
-            </div>
-          </>
+                  {/* Subcategories */}
+                  {open && (
+                    <div className="cat-row-body">
+                      {subs.length === 0 ? (
+                        <p className="text-muted small mb-3">No subcategories yet.</p>
+                      ) : (
+                        <div className="sub-grid">
+                          {subs.map((sub) => (
+                            <div key={sub._id} className={`sub-tile ${sub.isActive ? "" : "is-inactive"}`}>
+                              <Thumb cat={sub} size={40} />
+                              <div className="sub-tile-info">
+                                <div className="sub-tile-name" title={sub.name}>{sub.name}</div>
+                                <div className="sub-tile-meta">{sub.isActive ? "Visible" : "Hidden"}</div>
+                              </div>
+                              <div className="sub-tile-actions">
+                                <Switch size="small" checked={sub.isActive} loading={togglingId === sub._id}
+                                  onChange={() => handleToggleStatus(sub._id)} />
+                                <Tooltip title="Edit">
+                                  <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(sub, cat._id)} />
+                                </Tooltip>
+                                <Tooltip title="Delete">
+                                  <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(sub, true)} />
+                                </Tooltip>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <Button type="dashed" icon={<PlusOutlined />} className="add-sub-dashed-btn" onClick={() => openAddSubcategory(cat)}>
+                        Add subcategory to {cat.name}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
+
       <AddCategoryModal
         open={modalOpen}
-        onClose={onClose}
+        onClose={() => setModalOpen(false)}
         onSuccess={onSuccess}
         editingCategory={editingCategory}
         parentId={modalParentId}
