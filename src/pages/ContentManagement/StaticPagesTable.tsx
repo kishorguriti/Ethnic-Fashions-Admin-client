@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Table, Button, Tag, Space, message } from "antd";
+import { Table, Button, Tag, Space, Switch, Tooltip, message } from "antd";
 import { EditOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import {
   getAdminStaticPages,
+  updateStaticPage,
   type StaticPage,
 } from "../../services/staticPageApi";
 import EditStaticPageModal from "./EditStaticPageModal";
@@ -14,18 +15,7 @@ const StaticPagesTable: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [editingPageId, setEditingPageId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-
-  const loadPages = async () => {
-    setLoading(true);
-    try {
-      const res = await getAdminStaticPages();
-      setPages(res.data.data.pages);
-    } catch (err: any) {
-      message.error(err?.response?.data?.message || "Failed to load pages");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadPages();
@@ -38,6 +28,33 @@ const StaticPagesTable: React.FC = () => {
 
   const handleEditSuccess = (updated: StaticPage) => {
     setPages((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
+  };
+
+  // Visible ⇄ hidden. Hidden pages vanish from the storefront footer and their
+  // URL shows "not found" (stored as draft / published).
+  const handleToggle = async (page: StaticPage, visible: boolean) => {
+    setTogglingId(page._id);
+    try {
+      const res = await updateStaticPage(page._id, { status: visible ? "published" : "draft" });
+      handleEditSuccess(res.data.data.page);
+      message.success(`${page.title} is now ${visible ? "visible" : "hidden"} on the store`);
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || "Could not update page");
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const loadPages = async () => {
+    setLoading(true);
+    try {
+      const res = await getAdminStaticPages();
+      setPages(res.data.data.pages);
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || "Failed to load pages");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const columns: ColumnsType<StaticPage> = [
@@ -71,8 +88,23 @@ const StaticPagesTable: React.FC = () => {
       className: "column-status",
       render: (status: "published" | "draft") => (
         <Tag className={`page-status-tag tag-${status}`}>
-          {status === "published" ? "Published" : "Draft"}
+          {status === "published" ? "Visible" : "Hidden"}
         </Tag>
+      ),
+    },
+    {
+      title: "Show on store",
+      key: "visible",
+      align: "center",
+      className: "column-visible",
+      render: (_, record) => (
+        <Tooltip title={record.status === "published" ? "Hide from footer and site" : "Show in footer and site"}>
+          <Switch
+            checked={record.status === "published"}
+            loading={togglingId === record._id}
+            onChange={(on) => handleToggle(record, on)}
+          />
+        </Tooltip>
       ),
     },
     {
